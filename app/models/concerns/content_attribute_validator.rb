@@ -6,6 +6,8 @@ class ContentAttributeValidator < ActiveModel::Validator
   ALLOWED_ARTICLE_KEYS = [:title, :description, :link].freeze
 
   def validate(record)
+    validate_whatsapp_interactive!(record)
+
     case record.content_type
     when 'input_select'
       validate_items!(record)
@@ -48,5 +50,22 @@ class ContentAttributeValidator < ActiveModel::Validator
     item_action_keys = record.items.collect { |item| item[:actions].collect(&:keys) }
     invalid_keys = item_action_keys.flatten.compact.map(&:to_sym) - ALLOWED_CARD_ITEM_ACTION_KEYS
     record.errors.add(:content_attributes, "contains invalid keys for actions:  #{invalid_keys}") if invalid_keys.present?
+  end
+
+  def validate_whatsapp_interactive!(record)
+    interactive = record.content_attributes&.with_indifferent_access&.dig(:whatsapp_interactive)
+    return if interactive.blank?
+
+    unless interactive.is_a?(Hash)
+      record.errors.add(:content_attributes, 'whatsapp_interactive must be a hash.')
+      return
+    end
+
+    return unless interactive[:type] == 'list'
+
+    sections = interactive.dig(:action, :sections)
+    return if sections.is_a?(Array) && sections.present?
+
+    record.errors.add(:content_attributes, 'whatsapp_interactive list action.sections must be a non-empty array.')
   end
 end

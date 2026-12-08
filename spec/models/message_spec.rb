@@ -917,4 +917,49 @@ RSpec.describe Message do
       end
     end
   end
+
+  describe 'whatsapp_interactive validation' do
+    let(:conversation) { create(:conversation) }
+
+    it 'allows valid whatsapp_interactive list in text messages' do
+      message = build(
+        :message,
+        conversation: conversation,
+        content_type: :text,
+        content_attributes: {
+          whatsapp_interactive: {
+            type: 'list',
+            body: { text: 'Choose an option' },
+            action: {
+              button: 'Options',
+              sections: [{ title: 'Main', rows: [{ id: 'opt_1', title: 'Option 1' }] }]
+            }
+          }
+        }
+      )
+
+      expect(message).to be_valid
+    end
+
+    it 'rejects whatsapp_interactive list when action.sections is empty' do
+      message = build(
+        :message,
+        conversation: conversation,
+        content_type: :text,
+        content_attributes: {
+          whatsapp_interactive: {
+            type: 'list',
+            body: { text: 'Choose an option' },
+            action: {
+              button: 'Options',
+              sections: []
+            }
+          }
+        }
+      )
+
+      expect(message).not_to be_valid
+      expect(message.errors[:content_attributes]).to include('whatsapp_interactive list action.sections must be a non-empty array.')
+    end
+  end
 end

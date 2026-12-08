@@ -190,6 +190,127 @@ describe Whatsapp::IncomingMessageWhatsappCloudService do
       end
     end
 
+    context 'when interactive button_reply, list_reply, template button, or text message is received' do
+      let(:build_webhook_params) do
+        lambda do |message_payload|
+          {
+            phone_number: whatsapp_channel.phone_number,
+            object: 'whatsapp_business_account',
+            entry: [{
+              changes: [{
+                value: {
+                  contacts: [{ profile: { name: 'Interactive Contact' }, wa_id: sender_number }],
+                  messages: [message_payload]
+                }
+              }]
+            }]
+          }.with_indifferent_access
+        end
+      end
+
+      it 'preserves template button payload in content_attributes.whatsapp_reply' do
+        params = build_webhook_params.call(
+          context: { from: whatsapp_channel.phone_number, id: 'wamid.template-msg' },
+          from: sender_number,
+          id: 'wamid.template-button-reply',
+          timestamp: '1664799904',
+          type: 'button',
+          button: {
+            text: 'Confirmar turno',
+            payload: 'confirm_appointment_yes'
+          }
+        )
+
+        described_class.new(inbox: whatsapp_channel.inbox, params: params).perform
+
+        message = whatsapp_channel.inbox.messages.last
+        expect(message.content).to eq('Confirmar turno')
+        expect(message.content_attributes['whatsapp_reply']).to eq(
+          'source_type' => 'template_button',
+          'text' => 'Confirmar turno',
+          'payload' => 'confirm_appointment_yes'
+        )
+        expect(message.webhook_data[:content_attributes]['whatsapp_reply']).to eq(
+          'source_type' => 'template_button',
+          'text' => 'Confirmar turno',
+          'payload' => 'confirm_appointment_yes'
+        )
+      end
+
+      it 'preserves interactive button_reply id and title in content_attributes.whatsapp_reply' do
+        params = build_webhook_params.call(
+          context: { from: whatsapp_channel.phone_number, id: 'wamid.interactive-msg' },
+          from: sender_number,
+          id: 'wamid.button-reply',
+          timestamp: '1664799904',
+          type: 'interactive',
+          interactive: {
+            type: 'button_reply',
+            button_reply: {
+              id: 'btn_support_sales',
+              title: 'Hablar con ventas'
+            }
+          }
+        )
+
+        described_class.new(inbox: whatsapp_channel.inbox, params: params).perform
+
+        message = whatsapp_channel.inbox.messages.last
+        expect(message.content).to eq('Hablar con ventas')
+        expect(message.content_attributes['whatsapp_reply']).to eq(
+          'source_type' => 'button_reply',
+          'id' => 'btn_support_sales',
+          'title' => 'Hablar con ventas'
+        )
+      end
+
+      it 'preserves interactive list_reply id, title, and description in content_attributes.whatsapp_reply' do
+        params = build_webhook_params.call(
+          context: { from: whatsapp_channel.phone_number, id: 'wamid.list-msg' },
+          from: sender_number,
+          id: 'wamid.list-reply',
+          timestamp: '1664799904',
+          type: 'interactive',
+          interactive: {
+            type: 'list_reply',
+            list_reply: {
+              id: 'opcion_buceo_manana',
+              title: 'Turno mañana',
+              description: 'Salida 08:30 hs'
+            }
+          }
+        )
+
+        described_class.new(inbox: whatsapp_channel.inbox, params: params).perform
+
+        message = whatsapp_channel.inbox.messages.last
+        expect(message.content).to eq('Turno mañana')
+        expect(message.content_attributes['whatsapp_reply']).to eq(
+          'source_type' => 'list_reply',
+          'id' => 'opcion_buceo_manana',
+          'title' => 'Turno mañana',
+          'description' => 'Salida 08:30 hs'
+        )
+      end
+
+      it 'does not set whatsapp_reply for plain text messages' do
+        params = build_webhook_params.call(
+          from: sender_number,
+          id: 'wamid.plain-text',
+          timestamp: '1664799904',
+          type: 'text',
+          text: { body: 'Turno mañana' }
+        )
+
+        described_class.new(inbox: whatsapp_channel.inbox, params: params).perform
+
+        message = whatsapp_channel.inbox.messages.last
+        expect(message.content).to eq('Turno mañana')
+        expect(message.content_attributes['whatsapp_reply']).to be_nil
+        expect(message.webhook_data[:content_attributes]['whatsapp_reply']).to be_nil
+      end
+    end
+
     context 'when invalid attachment message params' do
       let(:error_params) do
         {

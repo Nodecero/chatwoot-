@@ -191,7 +191,40 @@ class Whatsapp::IncomingMessageBaseService
       }.compact
     end
 
+    reply_metadata = whatsapp_reply_metadata(message)
+    content_attrs[:whatsapp_reply] = reply_metadata if reply_metadata.present?
+
     content_attrs
+  end
+
+  def whatsapp_reply_metadata(message)
+    case message[:type]
+    when 'interactive'
+      interactive = message[:interactive]
+      return nil if interactive.blank?
+
+      interactive_type = interactive[:type]
+      return nil unless %w[button_reply list_reply].include?(interactive_type)
+
+      reply = interactive[interactive_type.to_sym] || interactive[interactive_type]
+      return nil if reply.blank?
+
+      {
+        source_type: interactive_type,
+        id: reply[:id],
+        title: reply[:title],
+        description: reply[:description]
+      }.compact
+    when 'button'
+      button = message[:button]
+      return nil if button.blank?
+
+      {
+        source_type: 'template_button',
+        text: button[:text],
+        payload: button[:payload]
+      }.compact
+    end
   end
 
   def update_contact_with_profile_name(contact_params)

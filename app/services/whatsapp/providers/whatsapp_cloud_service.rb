@@ -2,7 +2,9 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
   def send_message(phone_number, message)
     @message = message
 
-    if message.attachments.present?
+    if message.content_attributes['whatsapp_interactive'].present?
+      send_custom_interactive_message(phone_number, message)
+    elsif message.attachments.present?
       send_attachment_message(phone_number, message)
     elsif message.content_type == 'input_select'
       send_interactive_text_message(phone_number, message)
@@ -252,6 +254,26 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
         interactive: payload,
         type: 'interactive'
       }.to_json
+    )
+
+    process_response(response, message)
+  end
+
+  def send_custom_interactive_message(phone_number, message)
+    payload = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      **recipient_params(phone_number),
+      type: 'interactive',
+      interactive: message.content_attributes['whatsapp_interactive']
+    }
+    reply_context = whatsapp_reply_context(message)
+    payload[:context] = reply_context if reply_context.present?
+
+    response = HTTParty.post(
+      "#{phone_id_path}/messages",
+      headers: api_headers,
+      body: payload.to_json
     )
 
     process_response(response, message)

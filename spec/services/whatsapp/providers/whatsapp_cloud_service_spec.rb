@@ -282,6 +282,45 @@ describe Whatsapp::Providers::WhatsappCloudService do
           ).to_return(status: 200, body: whatsapp_response.to_json, headers: response_headers)
         expect(service.send_message('+123456789', message)).to eq 'message_id'
       end
+
+      it 'sends custom whatsapp_interactive list payload directly to Meta Cloud API' do
+        interactive_payload = {
+          type: 'list',
+          body: { text: 'Elegí un horario disponible:' },
+          action: {
+            button: 'Ver horarios',
+            sections: [
+              {
+                title: 'Mañana',
+                rows: [
+                  { id: 'opcion_buceo_manana', title: 'Turno mañana', description: 'Salida 08:30 hs' }
+                ]
+              }
+            ]
+          }
+        }
+        message = create(
+          :message,
+          message_type: :outgoing,
+          content: 'Elegí un horario disponible:',
+          inbox: whatsapp_channel.inbox,
+          content_type: 'text',
+          content_attributes: { whatsapp_interactive: interactive_payload }
+        )
+
+        stub_request(:post, 'https://graph.facebook.com/v13.0/123456789/messages')
+          .with(
+            body: {
+              messaging_product: 'whatsapp',
+              recipient_type: 'individual',
+              to: '+123456789',
+              type: 'interactive',
+              interactive: interactive_payload
+            }.to_json
+          ).to_return(status: 200, body: whatsapp_response.to_json, headers: response_headers)
+
+        expect(service.send_message('+123456789', message)).to eq 'message_id'
+      end
     end
   end
 
