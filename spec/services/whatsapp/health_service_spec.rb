@@ -129,6 +129,20 @@ RSpec.describe Whatsapp::HealthService do
       expect(profile_request).to have_been_requested.once
     end
 
+    it 'uses WHATSAPP_CLOUD_BASE_URL when set' do
+      with_modified_env WHATSAPP_CLOUD_BASE_URL: 'https://custom.meta.proxy' do
+        phone_request = stub_request(:get, %r{\Ahttps://custom\.meta\.proxy/v24\.0/test_phone_number_id\?})
+                        .to_return(status: 200, body: phone_health_response.to_json, headers: { 'Content-Type' => 'application/json' })
+        waba_request = stub_request(:get, %r{\Ahttps://custom\.meta\.proxy/v24\.0/test_waba_id\?})
+                       .to_return(status: 200, body: business_account_response.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        service.fetch_health_status
+
+        expect(phone_request).to have_been_requested.once
+        expect(waba_request).to have_been_requested.once
+      end
+    end
+
     it 'does not fetch the business profile during a standard health request' do
       service.fetch_health_status
 

@@ -306,4 +306,30 @@ describe Whatsapp::FacebookApiClient do
       end
     end
   end
+
+  describe 'WHATSAPP_CLOUD_BASE_URL configuration' do
+    it 'uses the default Meta API base URL when unset' do
+      expect(api_client.send(:api_base_path)).to eq('https://graph.facebook.com')
+    end
+
+    it 'uses WHATSAPP_CLOUD_BASE_URL when set' do
+      with_modified_env WHATSAPP_CLOUD_BASE_URL: 'https://custom.meta.proxy' do
+        request = stub_request(:post, "https://custom.meta.proxy/#{api_version}/test_phone_id/register")
+                  .with(
+                    headers: { 'Authorization' => "Bearer #{access_token}", 'Content-Type' => 'application/json' },
+                    body: { messaging_product: 'whatsapp', pin: '123456' }.to_json
+                  )
+                  .to_return(
+                    status: 200,
+                    body: { success: true }.to_json,
+                    headers: { 'Content-Type' => 'application/json' }
+                  )
+
+        result = api_client.register_phone_number('test_phone_id', '123456')
+
+        expect(result['success']).to be(true)
+        expect(request).to have_been_requested.once
+      end
+    end
+  end
 end

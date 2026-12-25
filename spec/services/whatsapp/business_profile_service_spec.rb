@@ -56,4 +56,16 @@ RSpec.describe Whatsapp::BusinessProfileService do
       '[WHATSAPP HEALTH] Business profile unavailable: phone_number_id=test_phone_number_id error_class=Timeout::Error'
     )
   end
+
+  it 'uses WHATSAPP_CLOUD_BASE_URL when set' do
+    with_modified_env WHATSAPP_CLOUD_BASE_URL: 'https://custom.meta.proxy' do
+      request = stub_request(
+        :get,
+        %r{\Ahttps://custom\.meta\.proxy/v24\.0/test_phone_number_id/whatsapp_business_profile\?}
+      ).to_return(status: 200, body: profile_response.to_json, headers: { 'Content-Type' => 'application/json' })
+
+      expect(service.fetch).to eq(profile_response['data'].first)
+      expect(request).to have_been_requested.once
+    end
+  end
 end

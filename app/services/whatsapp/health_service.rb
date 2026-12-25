@@ -14,7 +14,6 @@ class Whatsapp::HealthService
     end
   end
 
-  BASE_URI = 'https://graph.facebook.com'.freeze
   MINIMUM_HEALTH_API_VERSION = 24.0
   BUSINESS_HEALTH_FIELDS = %i[business_account_id business_account_name business_portfolio_id business_portfolio_name].freeze
   PERSISTED_FIELDS = %i[
@@ -85,9 +84,13 @@ class Whatsapp::HealthService
     raise ArgumentError, 'Business account ID is missing' if @channel.provider_config['business_account_id'].blank?
   end
 
+  def api_base_path
+    ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+  end
+
   def fetch_graph_data(resource_id, fields)
     response = HTTParty.get(
-      "#{BASE_URI}/#{@api_version}/#{resource_id}",
+      "#{api_base_path}/#{@api_version}/#{resource_id}",
       query: {
         fields: fields,
         access_token: @access_token
